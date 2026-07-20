@@ -80,7 +80,10 @@ async function upsertGuildSettings(guildId, patch) {
     updated_at: new Date().toISOString()
   };
 
-  return mustOk(supabase.from("guild_settings").upsert(next));
+  // ملاحظة: Supabase يرجّع data = null بعد upsert() افتراضياً بدون .select()
+  // فنرجّع كائن "next" نفسه اللي أكيد إنه هو المخزّن فعلياً، بدل الاعتماد على رد الاستعلام
+  await mustOk(supabase.from("guild_settings").upsert(next));
+  return next;
 }
 
 async function getInviteCache(guildId) {
