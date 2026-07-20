@@ -15,6 +15,13 @@ module.exports = {
     cache.allowedGuilds.clear();
     for (const row of allowed || []) cache.allowedGuilds.add(row.guild_id);
 
+    // السيرفر الرئيسي مسموح دايماً، حتى لو ما كان مسجل بقاعدة البيانات
+    const mainGuildId = client.config.mainGuildId;
+    if (mainGuildId && !cache.allowedGuilds.has(mainGuildId)) {
+      cache.allowedGuilds.add(mainGuildId);
+      await db.allowGuild(mainGuildId, "system:main_guild").catch(() => {});
+    }
+
     for (const guild of client.guilds.cache.values()) {
       if (!cache.allowedGuilds.has(guild.id)) {
         await logger.warn("Unauthorized Guild", `Leaving ${guild.name}`, {

@@ -5,7 +5,8 @@ const cache = require("../cache");
 module.exports = {
   name: "guildCreate",
   async execute(client, guild) {
-    const allowed = cache.allowedGuilds.has(guild.id) || (await db.isAllowedGuild(guild.id).catch(() => false));
+    const isMainGuild = guild.id === client.config.mainGuildId;
+    const allowed = isMainGuild || cache.allowedGuilds.has(guild.id) || (await db.isAllowedGuild(guild.id).catch(() => false));
 
     if (!allowed) {
       await logger.warn("Guild Joined", `Leaving unauthorized guild ${guild.name}`, {
@@ -16,6 +17,9 @@ module.exports = {
     }
 
     cache.allowedGuilds.add(guild.id);
+    if (isMainGuild) {
+      await db.allowGuild(guild.id, "system:main_guild").catch(() => {});
+    }
 
     try {
       const settings = await db.getGuildSettings(guild.id);
