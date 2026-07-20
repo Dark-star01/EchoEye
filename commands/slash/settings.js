@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require("discord.js");
 const db = require("../../db");
 const cache = require("../../cache");
 const { buildEmbed } = require("../../embeds");
@@ -18,10 +18,7 @@ module.exports = {
         )
     )
     .addSubcommand((sub) =>
-      sub
-        .setName("dm")
-        .setDescription("تحديد نص الرسالة الخاصة عند الرفض")
-        .addStringOption((opt) => opt.setName("text").setDescription("نص الرسالة").setRequired(true))
+      sub.setName("dm").setDescription("تعديل نص الرسالة الخاصة عند الرفض (يفتح نموذج للكتابة)")
     )
     .addSubcommand((sub) => sub.setName("enable").setDescription("تفعيل النظام"))
     .addSubcommand((sub) => sub.setName("disable").setDescription("تعطيل النظام"))
@@ -66,24 +63,21 @@ module.exports = {
     }
 
     if (sub === "dm") {
-      const text = interaction.options.getString("text").trim();
-      if (!text) {
-        return interaction.reply({
-          embeds: [buildEmbed({ type: "error", title: "خطأ", description: "اكتب نص الرسالة." })],
-          ephemeral: true
-        });
-      }
-      if (text.length > 2000) {
-        return interaction.reply({
-          embeds: [buildEmbed({ type: "error", title: "خطأ", description: "النص طويل جداً (الحد الأقصى 2000 حرف)." })],
-          ephemeral: true
-        });
-      }
-      const next = await db.upsertGuildSettings(guildId, { dm_message: text });
-      cache.guildSettings.set(guildId, next);
-      return interaction.reply({
-        embeds: [buildEmbed({ type: "success", title: "تم التحديث", description: "تم تحديث رسالة الرفض الخاصة." })]
-      });
+      const modal = new ModalBuilder()
+        .setCustomId(`settings_dm_modal:${guildId}`)
+        .setTitle("تعديل رسالة الرفض الخاصة");
+
+      const input = new TextInputBuilder()
+        .setCustomId("dm_text")
+        .setLabel("نص الرسالة (يدعم أسطر متعددة)")
+        .setStyle(TextInputStyle.Paragraph)
+        .setPlaceholder("تم رفض تصويتك.\n\nالسبب:\nعمر حسابك أقل من الحد الأدنى المسموح.")
+        .setRequired(true)
+        .setMaxLength(3900)
+        .setValue((settings.dm_message || "").slice(0, 3900));
+
+      modal.addComponents(new ActionRowBuilder().addComponents(input));
+      return interaction.showModal(modal);
     }
 
     if (sub === "enable") {

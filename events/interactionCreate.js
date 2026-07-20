@@ -1,5 +1,6 @@
 const logger = require("../logger");
 const cache = require("../cache");
+const db = require("../db");
 const { buildEmbed } = require("../embeds");
 
 const COOLDOWN_MS = 3000; // 3 ثواني بين كل استخدام لنفس الأمر لنفس المستخدم
@@ -7,6 +8,43 @@ const COOLDOWN_MS = 3000; // 3 ثواني بين كل استخدام لنفس ا
 module.exports = {
   name: "interactionCreate",
   async execute(client, interaction) {
+    if (interaction.isModalSubmit()) {
+      if (interaction.customId.startsWith("settings_dm_modal:")) {
+        const guildId = interaction.customId.split(":")[1];
+        const text = interaction.fields.getTextInputValue("dm_text").trim();
+
+        if (!text) {
+          return interaction.reply({
+            embeds: [buildEmbed({ type: "error", title: "خطأ", description: "لازم تكتب نص الرسالة." })],
+            ephemeral: true
+          });
+        }
+
+        try {
+          const next = await db.upsertGuildSettings(guildId, { dm_message: text });
+          cache.guildSettings.set(guildId, next);
+
+          return interaction.reply({
+            embeds: [
+              buildEmbed({
+                type: "success",
+                title: "تم التحديث",
+                description: "تم حفظ رسالة الرفض الخاصة الجديدة:\n\n" + text
+              })
+            ],
+            ephemeral: true
+          });
+        } catch (error) {
+          await logger.error("DM Message Modal Save Failed", error.message, { GuildID: guildId });
+          return interaction.reply({
+            embeds: [buildEmbed({ type: "error", title: "خطأ", description: "صار خطأ أثناء الحفظ." })],
+            ephemeral: true
+          });
+        }
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
     if (!interaction.guild) {
       return interaction.reply({

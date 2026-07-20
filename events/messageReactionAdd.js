@@ -1,7 +1,8 @@
 const logger = require("../logger");
 const db = require("../db");
 const cache = require("../cache");
-const { getAccountAgeDays } = require("../utils");
+const { getAccountAgeDays, emojiMatches } = require("../utils");
+const { buildEmbed } = require("../embeds");
 
 module.exports = {
   name: "messageReactionAdd",
@@ -18,11 +19,10 @@ module.exports = {
       if (!settings || !settings.enabled || !settings.reaction_channel_id) return;
       if (message.channel.id !== settings.reaction_channel_id) return;
 
-      if (settings.reaction_mode === "auto" && settings.reaction_emoji) {
-        const emojiMatch =
-          reaction.emoji.id ? reaction.emoji.id === settings.reaction_emoji || reaction.emoji.name === settings.reaction_emoji :
-          reaction.emoji.name === settings.reaction_emoji;
-        if (!emojiMatch) return;
+      // لو فيه إيموجي محدد بالإعدادات (بأي وضع، auto أو manual) لازم يطابقه
+      // لو ما فيه إيموجي محدد، يقبل أي إيموجي بهذا الروم
+      if (settings.reaction_emoji && !emojiMatches(reaction.emoji, settings.reaction_emoji)) {
+        return;
       }
 
       const member = await message.guild.members.fetch(user.id).catch(() => null);
@@ -33,7 +33,19 @@ module.exports = {
 
       if (age < minAge) {
         await reaction.users.remove(user.id).catch(() => {});
-        await user.send(settings.dm_message || client.config.defaultDmMessage).catch(() => {});
+
+        const dmEmbed = buildEmbed({
+          type: "error",
+          title: "تم رفض تصويتك",
+          description: settings.dm_message || client.config.defaultDmMessage,
+          fields: [
+            { name: "🛡️ السيرفر", value: message.guild.name, inline: true },
+            { name: "📅 الحد الأدنى المطلوب", value: `${minAge} يوم`, inline: true },
+            { name: "👤 عمر حسابك", value: `${age} يوم`, inline: true }
+          ]
+        });
+
+        await user.send({ embeds: [dmEmbed] }).catch(() => {});
         await logger.info("Reaction Rejected", `${user.tag} was rejected`, {
           Guild: message.guild.name,
           GuildID: message.guild.id,
