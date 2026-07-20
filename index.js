@@ -6,6 +6,7 @@ const cache = require("./cache");
 const db = require("./db");
 const logger = require("./logger");
 const { startHeartbeatServer } = require("./server");
+const { deployCommands } = require("./deploy-commands");
 
 const client = new Client({
   intents: [
@@ -68,6 +69,19 @@ process.on("uncaughtException", async (error) => {
   await logger.error("Uncaught Exception", error?.message || String(error), {
     stack: error?.stack || "No stack"
   });
+});
+
+client.once("ready", async () => {
+  try {
+    await deployCommands({
+      token: config.token,
+      clientId: client.application.id,
+      guildId: config.mainGuildId,
+      logFn: (msg) => logger.info("Slash Commands Deployed", msg)
+    });
+  } catch (error) {
+    await logger.error("Slash Commands Deploy Failed", error.message);
+  }
 });
 
 startHeartbeatServer(client, process.env.PORT || 3000);
