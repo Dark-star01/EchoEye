@@ -5,6 +5,7 @@ const config = require("./config");
 const cache = require("./cache");
 const db = require("./db");
 const logger = require("./logger");
+const { startHeartbeatServer } = require("./server");
 
 const client = new Client({
   intents: [
@@ -68,5 +69,7 @@ process.on("uncaughtException", async (error) => {
     stack: error?.stack || "No stack"
   });
 });
+
+startHeartbeatServer(client, process.env.PORT || 3000);
 
 client.login(config.token);
