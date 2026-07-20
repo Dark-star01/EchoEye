@@ -1,0 +1,16 @@
+{
+  "name": "echoeye",
+  "version": "0.1.0",
+  "description": "EchoEye Discord bot for invite verification, fake account filtering, reaction checks, and guild authorization.",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "deploy": "node deploy-commands.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5"
+  }
+}
